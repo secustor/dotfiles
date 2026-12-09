@@ -1,5 +1,6 @@
 # Git prune all: drop stale remote refs, remove worktrees holding finished
-# branches, then delete every local branch whose upstream is gone.
+# branches, delete every local branch whose upstream is gone, then remove
+# Claude Code worktrees (.claude/worktrees/*) whose work is already merged.
 #
 #   gprall              prune + remove worktrees + delete branches
 #   gprall --dry-run    preview every action, change nothing (also: -n)
@@ -13,19 +14,25 @@ gprall() {
   # Declare every local once, up front. Re-declaring an existing local with a
   # bare `local name` makes zsh echo "name=..." to stdout. Also avoid a local
   # named `path` — in zsh it is tied to $PATH (see zsh/gwtrm).
-  local -a gone would_prune
-  local prune_out branch upstream current wt
+  local -a gone would_prune remotes handled
+  local prune_out branch upstream current wt remote candidate base_ref top
+  local head locked mb squash merged
 
-  if (( dry_run )); then
-    echo "Pruning origin (dry run)..."
-    prune_out=$(git remote prune --dry-run origin)
-    print -r -- "$prune_out"
-    # Refs a real prune would drop, e.g. "origin/feat/foo".
-    would_prune=(${(f)"$(print -r -- "$prune_out" | awk '/\[would prune\]/ {print $NF}')"})
-  else
-    echo "Pruning origin..."
-    git remote prune origin
-  fi
+  # Prune every remote, not only origin: PR branches pushed to a second remote
+  # (e.g. upstream) would otherwise never show up as gone.
+  remotes=(${(f)"$(git remote)"})
+  for remote in "${remotes[@]}"; do
+    if (( dry_run )); then
+      echo "Pruning $remote (dry run)..."
+      prune_out=$(git remote prune --dry-run "$remote")
+      print -r -- "$prune_out"
+      # Refs a real prune would drop, e.g. "origin/feat/foo".
+      would_prune+=(${(f)"$(print -r -- "$prune_out" | awk '/\[would prune\]/ {print $NF}')"})
+    else
+      echo "Pruning $remote..."
+      git remote prune "$remote"
+    fi
+  done
 
   # Local branches already flagged as gone (merged/deleted on the remote).
   # NB: `cut -c 3-` strips the marker column BEFORE awk — a branch checked out
@@ -45,7 +52,6 @@ gprall() {
 
   if (( ${#gone[@]} == 0 )); then
     echo "No finished branches to prune."
-    return
   fi
 
   current=$(git branch --show-current 2>/dev/null)
@@ -62,6 +68,7 @@ gprall() {
       /^worktree / { wt = substr($0, 10) }
       $0 == "branch " b { print wt; exit }
     ')
+    [[ -n "$wt" ]] && handled+=("$wt")
 
     if (( dry_run )); then
       [[ -n "$wt" ]] && echo "Would remove worktree $wt (holds $branch)"
@@ -77,6 +84,84 @@ gprall() {
     fi
     git branch -D "$branch"
   done
+
+  # Claude Code worktrees mostly hold never-pushed branches or a detached HEAD,
+  # so "upstream gone" never fires for them. Instead compare each one against
+  # the default branch, preferring the upstream remote over a fork's origin.
+  for remote in upstream origin "${remotes[@]}"; do
+    (( ${remotes[(Ie)$remote]} )) || continue
+    candidate=$(git symbolic-ref -q --short "refs/remotes/$remote/HEAD")
+    for candidate in $candidate $remote/main $remote/master; do
+      if git show-ref -q --verify "refs/remotes/$candidate"; then
+        base_ref=$candidate
+        break 2
+      fi
+    done
+  done
+
+  if [[ -z "$base_ref" ]]; then
+    echo "No default branch found, skipping .claude/worktrees cleanup."
+  else
+    # Refresh the default branch so recent merges count. Dry runs use the
+    # refs as they are.
+    (( dry_run )) || git fetch --quiet "${base_ref%%/*}" "${base_ref#*/}"
+    echo "Checking .claude/worktrees against $base_ref..."
+
+    top=$(git rev-parse --show-toplevel)
+    # One line per worktree: path, HEAD, branch ("-" if detached), locked (0/1).
+    while IFS=$'\t' read -r wt head branch locked; do
+      [[ "$wt" == */.claude/worktrees/* ]] || continue
+      (( ${handled[(Ie)$wt]} )) && continue
+      # Missing directories are left to `git worktree prune` below.
+      [[ -d "$wt" ]] || continue
+      if [[ "$wt" == "$top" ]]; then
+        echo "Skipping current worktree: $wt"
+        continue
+      fi
+      if [[ "$locked" == 1 ]]; then
+        echo "Skipping locked worktree: $wt"
+        continue
+      fi
+      # Untracked files are ignored: build artifacts are common there.
+      if [[ -n "$(git -C "$wt" status --porcelain --untracked-files=no)" ]]; then
+        echo "Skipping worktree with uncommitted changes: $wt"
+        continue
+      fi
+
+      # Merged when HEAD is an ancestor of the default branch, when every
+      # commit has an equivalent patch there (rebase merge, cherry-pick), or
+      # when the combined diff matches one commit there (squash merge).
+      merged=0
+      if git merge-base --is-ancestor "$head" "$base_ref"; then
+        merged=1
+      elif ! git cherry "$base_ref" "$head" | grep -q '^+'; then
+        merged=1
+      else
+        mb=$(git merge-base "$base_ref" "$head")
+        if [[ -n "$mb" ]]; then
+          squash=$(git commit-tree "$head^{tree}" -p "$mb" -m squash)
+          [[ "$(git cherry "$base_ref" "$squash")" == -* ]] && merged=1
+        fi
+      fi
+      (( merged )) || continue
+
+      if (( dry_run )); then
+        echo "Would remove worktree $wt (merged into $base_ref)"
+        [[ "$branch" != - ]] && echo "Would delete branch $branch"
+        continue
+      fi
+
+      echo "Removing worktree $wt (merged into $base_ref)"
+      git worktree remove --force "$wt" && [[ "$branch" != - ]] && git branch -D "$branch"
+    done < <(git worktree list --porcelain | awk '
+      function flush() { if (wt != "") print wt "\t" head "\t" br "\t" lk }
+      /^worktree / { flush(); wt = substr($0, 10); head = ""; br = "-"; lk = 0 }
+      /^HEAD /     { head = $2 }
+      /^branch /   { br = substr($0, 19) }
+      /^locked/    { lk = 1 }
+      END          { flush() }
+    ')
+  fi
 
   # Tidy any leftover worktree admin metadata for dirs already gone from disk.
   (( dry_run )) || git worktree prune
