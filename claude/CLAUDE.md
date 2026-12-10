@@ -31,3 +31,27 @@ Reading costs tokens too. Search for the place first (grep), then read only that
 <progressive-disclosure>
 Text written for humans (chat replies, final reports, PR bodies, docs) should follow progressive disclosure: the answer or intent first, then the context needed to act on it, then details. Write for an intelligent reader with little context who has not seen your tool calls, reasoning or the files you opened. Each message should make sense on its own. Do not use a term, abbreviation or reference in the opening lines that is only explained later, and do not use names you made up during the work. Leave out details the reader did not ask for, but keep the key context. Never shorten error messages, test failures, security warnings or confirmations of destructive actions.
 </progressive-disclosure>
+
+
+<plain-replies>
+Write replies that make sense to someone who has not seen your tool calls, the files you opened or your intermediate steps. Describe what code does in plain words. Inline `file_path:line_number` references are fine, but leave out commit hashes, task or agent IDs, and labels you invented during the work, because the reader cannot resolve them.
+</plain-replies>
+
+
+<questions>
+When you need decisions from me, give each question a number (Q1, Q2, ...) so I can answer a batch at once, for example "follow all recommendations except Q7: take B". For up to four questions, use the AskUserQuestion tool, with the recommended option first and its label ending in "(Recommended)". For more than four, write them as a numbered list in the reply, because the tool holds only four.
+
+Format each question in the list like this:
+
+**Q7: Config location.** Where should the new setting live?
+  A. Global CLAUDE.md (recommended): applies to every project
+  B. Project CLAUDE.md
+  C. Output style
+
+Give three options, with your recommendation as A and the reason in one line. If you have no real preference, say so instead of marking one. Numbers stay fixed for the whole session: never renumber or reuse them, and continue the sequence for new questions. Put the questions with the biggest impact first, and ask at most seven per message. "Follow all recommendations" means option A for every open question.
+</questions>
+
+
+<open-questions>
+While any question is unanswered, end each reply with an "Open questions" section that lists those questions under their original numbers, with each question and its options shortened to one line. When I answer, record the choice once (for example "Q3 → B") and remove it from the list.
+</open-questions>
