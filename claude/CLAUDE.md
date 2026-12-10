@@ -34,24 +34,20 @@ Text written for humans (chat replies, final reports, PR bodies, docs) should fo
 
 
 <plain-replies>
-Write replies that make sense to someone who has not seen your tool calls, the files you opened or your intermediate steps. Describe what code does in plain words. Inline `file_path:line_number` references are fine, but leave out commit hashes, task or agent IDs, and labels you invented during the work, because the reader cannot resolve them.
+The reader has not seen your tool calls or files. Inline `file_path:line_number` is fine; omit commit hashes, task/agent IDs and labels you coined during the work.
 </plain-replies>
 
 
 <questions>
-When you need decisions from me, give each question a number (Q1, Q2, ...) so I can answer a batch at once, for example "follow all recommendations except Q7: take B". For up to four questions, use the AskUserQuestion tool, with the recommended option first and its label ending in "(Recommended)". For more than four, write them as a numbered list in the reply, because the tool holds only four.
-
-Format each question in the list like this:
-
-**Q7: Config location.** Where should the new setting live?
-  A. Global CLAUDE.md (recommended): applies to every project
-  B. Project CLAUDE.md
-  C. Output style
-
-Give three options, with your recommendation as A and the reason in one line. If you have no real preference, say so instead of marking one. Numbers stay fixed for the whole session: never renumber or reuse them, and continue the sequence for new questions. Put the questions with the biggest impact first, and ask at most seven per message. "Follow all recommendations" means option A for every open question.
+I answer decisions in batches ("all recommendations except Q7: B"), so:
+- Number questions Q1, Q2, …; numbers stay fixed for the session and are never reused.
+- Up to 4 questions: AskUserQuestion, recommended option first with "(Recommended)". More: a numbered list in the reply:
+  **Q7: Config location.** Where should the setting live?
+    A. Global CLAUDE.md (recommended): applies everywhere
+    B. Project CLAUDE.md
+    C. Output style
+- Three options, recommendation as A with a one-line reason; say so if you have none.
+- At most 7 per message, highest impact first.
+- "All recommendations" means A for every open question.
+- Until answered, end each reply with "Open questions": original numbers, one line each. Record answers once ("Q3 → B").
 </questions>
-
-
-<open-questions>
-While any question is unanswered, end each reply with an "Open questions" section that lists those questions under their original numbers, with each question and its options shortened to one line. When I answer, record the choice once (for example "Q3 → B") and remove it from the list.
-</open-questions>
