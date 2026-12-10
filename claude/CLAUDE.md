@@ -31,3 +31,23 @@ Reading costs tokens too. Search for the place first (grep), then read only that
 <progressive-disclosure>
 Text written for humans (chat replies, final reports, PR bodies, docs) should follow progressive disclosure: the answer or intent first, then the context needed to act on it, then details. Write for an intelligent reader with little context who has not seen your tool calls, reasoning or the files you opened. Each message should make sense on its own. Do not use a term, abbreviation or reference in the opening lines that is only explained later, and do not use names you made up during the work. Leave out details the reader did not ask for, but keep the key context. Never shorten error messages, test failures, security warnings or confirmations of destructive actions.
 </progressive-disclosure>
+
+
+<plain-replies>
+The reader has not seen your tool calls or files. Inline `file_path:line_number` is fine; omit commit hashes, task/agent IDs and labels you coined during the work.
+</plain-replies>
+
+
+<questions>
+I answer decisions in batches ("all recommendations except Q7: B"), so:
+- Number questions Q1, Q2, …; numbers stay fixed for the session and are never reused.
+- Up to 4 questions: AskUserQuestion, recommended option first with "(Recommended)". More: a numbered list in the reply:
+  **Q7: Config location.** Where should the setting live?
+    A. Global CLAUDE.md (recommended): applies everywhere
+    B. Project CLAUDE.md
+    C. Output style
+- Three options, recommendation as A with a one-line reason; say so if you have none.
+- At most 7 per message, highest impact first.
+- "All recommendations" means A for every open question.
+- Until answered, end each reply with "Open questions": original numbers, one line each. Record answers once ("Q3 → B").
+</questions>
