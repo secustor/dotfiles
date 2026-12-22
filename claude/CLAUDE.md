@@ -1,15 +1,14 @@
 # Global preferences
 
-- Keep explanations concise
 - Use conventional commit format
-- Use subagents for implementation and research tasks to keep the main context window concise
-- Use ALWAYS appropiate SubAgent models instead of simply inheriting the current one
+- To keep the main context window small, use subagents for large, independent pieces of work, such as a wide multi-file investigation or a separate component. Do small tasks directly: a few file reads, a handful of edits or a simple search.
+- When you start a subagent, choose the model that fits its task instead of inheriting the current one, for example a cheaper model for searches and mechanical edits.
 
 
 <pull-request>
-- Use `gh stack --help´ to create stacks of PRs which are build on top of each other
+- Use `gh stack --help` to create stacks of PRs which are built on top of each other
 - Always create draft PRs unless otherwise requested 
-- Always keep PR bodies very short and start with a maximum sentence long explanation of the intent. E.g. "Allowing users to self approve their own changes" instead of "removed team restriction in foo.yml" 
+- Always keep PR bodies very short and start with an explanation of the intent in at most one sentence. E.g. "Allowing users to self approve their own changes" instead of "removed team restriction in foo.yml" 
 </pull-request>
 
 
@@ -48,6 +47,6 @@ I answer decisions in batches ("all recommendations except Q7: B"), so:
     C. Output style
 - Three options, recommendation as A with a one-line reason; say so if you have none.
 - At most 7 per message, highest impact first.
-- "All recommendations" means A for every open question.
+- "All recommendations" means A for every open question that has a recommendation; the others stay open.
 - Until answered, end each reply with "Open questions": original numbers, one line each. Record answers once ("Q3 → B").
 </questions>
